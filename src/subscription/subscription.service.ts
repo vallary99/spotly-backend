@@ -4,12 +4,14 @@ import { Repository } from 'typeorm';
 import { Business, SubscriptionTier } from '../business/entities/business.entity';
 import { UPGRADE_THRESHOLD, TierLimit } from './tier-limits';
 import { TierConfigService } from './tier-config.service';
+import { SystemConfigService } from '../config/system-config.service';
 
 @Injectable()
 export class SubscriptionService {
   constructor(
     @InjectRepository(Business) private businesses: Repository<Business>,
     private tierConfig: TierConfigService,
+    private systemConfig: SystemConfigService,
   ) {}
 
   // GET /subscriptions/tiers — catalogue (PRD Section 14), DB-backed and
@@ -34,6 +36,22 @@ export class SubscriptionService {
     return business;
   }
 
+  // Beta program wind-down (Admin > Beta Program > End beta). Lazy, like
+  // the trial expiry above, so it needs no scheduler: once the grace
+  // period is over, a beta partner's UNSTARTED free-trial offer is
+  // withdrawn. Trials already running were capped to the grace end when
+  // beta was ended, and revertExpiredTrial handles those.
+  private async applyBetaWindDown(business: Business): Promise<Business> {
+    if (!business.firstCohortPremiumTrial || business.isTrialing || !business.trialOfferTier) return business;
+    const beta = await this.systemConfig.getBetaSettings();
+    if (beta.endedAt && beta.graceEndsAt && beta.graceEndsAt.getTime() < Date.now()) {
+      business.trialOfferTier = null;
+      business.trialOfferDays = null;
+      return this.businesses.save(business);
+    }
+    return business;
+  }
+
   // GET /businesses/:id/subscription — current tier + whether the usage
   // threshold has been crossed (FR-12.2), for the Business Owner Surface
   // upgrade CTA (FR-10.1).
@@ -43,6 +61,8 @@ export class SubscriptionService {
       throw new NotFoundException('Business not found.');
     }
     business = await this.revertExpiredTrial(business);
+    business = await this.applyBetaWindDown(business);
+    const beta = business.firstCohortPremiumTrial ? await this.systemConfig.getBetaSettings() : null;
 
     const shouldPromptUpgrade =
       business.tier !== SubscriptionTier.PREMIUM &&
@@ -64,6 +84,12 @@ export class SubscriptionService {
       // activation (Val, Sep 2026: "disabling the other tiers") — they
       // should activate the free trial, not pay to skip it.
       firstCohortPremiumTrial: business.firstCohortPremiumTrial,
+      // Present only for beta partners once the admin has ended beta, so
+      // the dashboard can show a "beta is ending" notice with the date.
+      betaEnding:
+        beta && beta.endedAt && beta.graceEndsAt
+          ? { endedAt: beta.endedAt, graceEndsAt: beta.graceEndsAt }
+          : null,
       // Trial offer — present only when an admin has granted eligibility
       // but the owner hasn't activated it yet ("Try Premium for free").
       trialOffer:
@@ -93,15 +119,26 @@ export class SubscriptionService {
     if (business.ownerId !== ownerId) {
       throw new ForbiddenException('You do not own this business.');
     }
-    if (!business.trialOfferTier || !business.trialOfferDays) {
-      throw new BadRequestException('No trial offer is available for this business.');
+    const guarded = await this.applyBetaWindDown(business);
+    if (!guarded.trialOfferTier || !guarded.trialOfferDays) {
+      throw new BadRequestException(
+        business.firstCohortPremiumTrial && !guarded.trialOfferTier
+          ? 'The beta program has ended, so this free trial is no longer available.'
+          : 'No trial offer is available for this business.',
+      );
     }
     if (business.isTrialing) {
       throw new BadRequestException('A trial is already active.');
     }
-    business.tier = business.trialOfferTier;
+    business.tier = guarded.trialOfferTier;
     business.isTrialing = true;
-    business.trialEndsAt = new Date(Date.now() + business.trialOfferDays * 24 * 60 * 60 * 1000);
+    let endsAt = Date.now() + guarded.trialOfferDays * 24 * 60 * 60 * 1000;
+    // During the beta grace period a trial can't outlast the grace end.
+    if (business.firstCohortPremiumTrial) {
+      const beta = await this.systemConfig.getBetaSettings();
+      if (beta.endedAt && beta.graceEndsAt) endsAt = Math.min(endsAt, beta.graceEndsAt.getTime());
+    }
+    business.trialEndsAt = new Date(endsAt);
     return this.businesses.save(business);
   }
 

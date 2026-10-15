@@ -16,6 +16,8 @@ import { AdminConfigService } from './admin-config.service';
 import { CreateCategoryDto, UpdateCategoryDto, CreateNeighborhoodDto, UpdateNeighborhoodDto, CreateQuickFilterGroupDto, UpdateQuickFilterGroupDto, MapCategoriesToGroupDto } from './dto/config.dto';
 import { SystemConfigService } from '../config/system-config.service';
 import { AdminReviewService } from './admin-review.service';
+import { AdminUsersService } from './admin-users.service';
+import { AdminBetaService } from './admin-beta.service';
 import { PaymentReconciliationService } from '../payment/payment-reconciliation.service';
 
 // Platform-operator-only — meant to be called from the separate
@@ -36,7 +38,47 @@ export class AdminController {
     private systemConfig: SystemConfigService,
     private adminReview: AdminReviewService,
     private paymentReconciliation: PaymentReconciliationService,
+    private adminUsers: AdminUsersService,
+    private adminBeta: AdminBetaService,
   ) {}
+
+  // --- Beta program ---
+  @Get('beta')
+  betaOverview() {
+    return this.adminBeta.overview();
+  }
+
+  @Put('beta')
+  updateBeta(@Body('partnerLimit') partnerLimit: number, @Body('trialDays') trialDays: number) {
+    if (![partnerLimit, trialDays].every((n) => typeof n === 'number' && Number.isFinite(n))) {
+      throw new BadRequestException('partnerLimit and trialDays must be numbers.');
+    }
+    return this.adminBeta.updateLimits(partnerLimit, trialDays);
+  }
+
+  @Post('beta/end')
+  endBeta(@Body('graceDays') graceDays: number) {
+    if (typeof graceDays !== 'number' || !Number.isFinite(graceDays) || graceDays < 0) {
+      throw new BadRequestException('graceDays must be a number, 0 or more.');
+    }
+    return this.adminBeta.endBeta(graceDays);
+  }
+
+  @Post('beta/reopen')
+  reopenBeta() {
+    return this.adminBeta.reopenBeta();
+  }
+
+  // --- Unverified signups ---
+  @Get('unverified-users')
+  listUnverifiedUsers() {
+    return this.adminUsers.listUnverified();
+  }
+
+  @Delete('unverified-users/:id')
+  deleteUnverifiedUser(@Param('id') id: string) {
+    return this.adminUsers.deleteUnverified(id);
+  }
 
   // --- Dashboard ---
   @Get('analytics/summary')

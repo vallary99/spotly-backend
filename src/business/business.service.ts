@@ -18,8 +18,8 @@ import { withBudgetFallback } from '../experience/experience.util';
 // still have to click "Start Trial" themselves, same as any
 // admin-granted offer, see SubscriptionService.startTrial). This is the
 // count checked at registration time in create() below.
-const FIRST_COHORT_SIZE = 100;
-const FIRST_COHORT_TRIAL_DAYS = 30;
+// The cap and trial length are admin-configurable now (Admin > Beta
+// Program); see SystemConfigService.getBetaSettings.
 
 // Seed categories shown even before any business has picked them —
 // keeps the registration dropdown useful on day one. Real categories
@@ -293,8 +293,11 @@ export class BusinessService {
     // the same two-step mechanism an admin-granted trial uses, the
     // owner still has to hit "Start Trial" for the clock to start (see
     // SubscriptionService.startTrial).
-    const existingCount = await this.businesses.count();
-    const isFirstCohort = existingCount < FIRST_COHORT_SIZE;
+    // Counts actual beta partners (not all businesses) against the
+    // admin-set cap, and stops entirely once the admin has ended beta.
+    const beta = await this.systemConfig.getBetaSettings();
+    const betaCount = await this.businesses.count({ where: { firstCohortPremiumTrial: true } });
+    const isFirstCohort = !beta.endedAt && betaCount < beta.partnerLimit;
     const slug = await this.generateUniqueSlug(dto.name, dto.city || 'Nairobi', dto.neighborhood);
 
     const business = await this.businesses.save(
@@ -311,7 +314,7 @@ export class BusinessService {
           ? {
               firstCohortPremiumTrial: true,
               trialOfferTier: SubscriptionTier.PREMIUM,
-              trialOfferDays: FIRST_COHORT_TRIAL_DAYS,
+              trialOfferDays: beta.trialDays,
             }
           : {}),
       }),

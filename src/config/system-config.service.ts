@@ -74,4 +74,48 @@ export class SystemConfigService {
     await this.set(REMINDER_COUNT_KEY, String(clamped));
     return clamped;
   }
+
+  // --- Beta program (Val, Oct 2026): admin-set partner cap and trial
+  // length, plus an "end beta" switch with a grace period. Defaults match
+  // the old hardcoded first-cohort values (100 partners, 30 days).
+  async getBetaSettings() {
+    const num = async (key: string, fallback: number) => {
+      const raw = await this.get(key);
+      const n = raw != null ? parseInt(raw, 10) : NaN;
+      return Number.isFinite(n) && n >= 0 ? n : fallback;
+    };
+    const date = async (key: string) => {
+      const raw = await this.get(key);
+      const d = raw ? new Date(raw) : null;
+      return d && !isNaN(d.getTime()) ? d : null;
+    };
+    return {
+      partnerLimit: await num('betaPartnerLimit', 100),
+      trialDays: await num('betaTrialDays', 30),
+      endedAt: await date('betaEndedAt'),
+      graceDays: await num('betaGraceDays', 0),
+      graceEndsAt: await date('betaGraceEndsAt'),
+    };
+  }
+
+  async setBetaLimits(partnerLimit: number, trialDays: number) {
+    await this.set('betaPartnerLimit', String(Math.max(0, Math.min(10000, Math.round(partnerLimit)))));
+    await this.set('betaTrialDays', String(Math.max(1, Math.min(365, Math.round(trialDays)))));
+  }
+
+  async markBetaEnded(graceDays: number) {
+    const now = new Date();
+    const days = Math.max(0, Math.min(180, Math.round(graceDays)));
+    const graceEndsAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+    await this.set('betaEndedAt', now.toISOString());
+    await this.set('betaGraceDays', String(days));
+    await this.set('betaGraceEndsAt', graceEndsAt.toISOString());
+    return { endedAt: now, graceDays: days, graceEndsAt };
+  }
+
+  async clearBetaEnded() {
+    await this.set('betaEndedAt', '');
+    await this.set('betaGraceDays', '0');
+    await this.set('betaGraceEndsAt', '');
+  }
 }

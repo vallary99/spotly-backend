@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, GoneException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -25,7 +25,20 @@ export class AuthService {
   async signup(dto: SignupDto) {
     const existing = await this.users.findOne({ where: { email: dto.email } });
     if (existing) {
-      throw new ConflictException('An account with this email already exists.');
+      // An unverified signup whose verification window has closed counts
+      // as cancelled (Val, Oct 2026: a business owner who misses the
+      // window can't reach support, so they must be able to start over
+      // on their own). Replacing it here, at the moment it matters,
+      // needs no scheduler, which is unreliable on serverless.
+      const removed = this.isExpiredUnverified(existing) && (await this.deleteIfUnverified(existing.id));
+      if (!removed) {
+        if (!existing.emailVerified && !this.isExpiredUnverified(existing)) {
+          throw new ConflictException(
+            'This email already has a signup waiting for verification. Check your inbox for the link, or try again once it expires.',
+          );
+        }
+        throw new ConflictException('An account with this email already exists.');
+      }
     }
     const passwordHash = await bcrypt.hash(dto.password, 10);
     const user = await this.users.save(
@@ -75,10 +88,41 @@ export class AuthService {
     // this one. Google-authenticated users are unaffected: they're
     // stamped emailVerified true at signup (see the OAuth path above)
     // and never hit this.
+    if (!user.emailVerified && this.isExpiredUnverified(user)) {
+      // 410 (not 403) so the client can tell "still waiting, resend" from
+      // "window closed, start over". The password was already confirmed
+      // above, so saying so leaks nothing.
+      throw new GoneException('Your verification window has closed, so this signup was cancelled. Please sign up again with this email.');
+    }
     if (!user.emailVerified) {
       throw new ForbiddenException('Please verify your email before logging in — check your inbox, or request a new link.');
     }
     return this.issueToken(user);
+  }
+
+  // Unverified and past the verification window (or never had one).
+  // Never true for verified users, Google users, or admins.
+  private isExpiredUnverified(user: User): boolean {
+    if (user.emailVerified || user.role === UserRole.ADMIN) return false;
+    return !user.emailVerificationExpiresAt || user.emailVerificationExpiresAt.getTime() < Date.now();
+  }
+
+  // The single guarded delete used by both signup-replacement and the
+  // admin action: only removes a row that is unverified, not an admin,
+  // and owns nothing (no business, reviews or bookmarks). Done in one
+  // statement so nothing can slip in between check and delete. Returns
+  // whether a row was actually deleted.
+  async deleteIfUnverified(userId: string): Promise<boolean> {
+    const res = await this.users.manager.query(
+      `DELETE FROM users u
+       WHERE u.id = $1 AND u."emailVerified" = false AND u.role <> 'ADMIN'
+         AND NOT EXISTS (SELECT 1 FROM businesses b WHERE b."ownerId" = u.id)
+         AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r."userId" = u.id)
+         AND NOT EXISTS (SELECT 1 FROM bookmarks k WHERE k."userId" = u.id)
+       RETURNING u.id`,
+      [userId],
+    );
+    return Array.isArray(res) ? (Array.isArray(res[0]) ? res[0].length > 0 : res.length > 0) : false;
   }
 
   // Shared by signup() and resendVerificationEmail() — generates a
@@ -105,7 +149,7 @@ export class AuthService {
   // emails either.
   async resendVerificationEmail(email: string, verifyUrlBase?: string) {
     const user = await this.users.findOne({ where: { email } });
-    if (user && !user.emailVerified) {
+    if (user && !user.emailVerified && !this.isExpiredUnverified(user)) {
       await this.sendVerificationEmail(user, verifyUrlBase);
     }
     return { message: "If that email has an unverified account, we've sent a new verification link." };

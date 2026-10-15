@@ -20,6 +20,8 @@ import { AdminEmailService } from './admin-email.service';
 import { AdminTransactionsService } from './admin-transactions.service';
 import { AdminConfigService } from './admin-config.service';
 import { AdminReviewService } from './admin-review.service';
+import { AdminUsersService } from './admin-users.service';
+import { AdminBetaService } from './admin-beta.service';
 import { EmailModule } from '../email/email.module';
 import { SubscriptionModule } from '../subscription/subscription.module';
 import { SystemConfigModule } from '../config/config.module';
@@ -34,6 +36,6 @@ import { PaymentModule } from '../payment/payment.module';
     PaymentModule,
   ],
   controllers: [AdminController],
-  providers: [AdminAnalyticsService, AdminBusinessService, AdminModerationService, AdminEmailService, AdminTransactionsService, AdminConfigService, AdminReviewService],
+  providers: [AdminAnalyticsService, AdminBusinessService, AdminModerationService, AdminEmailService, AdminTransactionsService, AdminConfigService, AdminReviewService, AdminUsersService, AdminBetaService],
 })
 export class AdminModule {}
