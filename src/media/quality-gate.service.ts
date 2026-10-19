@@ -34,14 +34,14 @@ export class QualityGateService {
     const metadata = await image.metadata();
 
     if (!metadata.width || !metadata.height) {
-      return { passed: false, reason: "We couldn't read that image — try a different file." };
+      return { passed: false, reason: "We couldn't read that image, try a different file." };
     }
     const shortSide = Math.min(metadata.width, metadata.height);
     const totalPixels = metadata.width * metadata.height;
     if (shortSide < MIN_SHORT_SIDE || totalPixels < MIN_TOTAL_PIXELS) {
       return {
         passed: false,
-        reason: `Image is too small (${metadata.width}x${metadata.height}). Try a clearer, closer photo — most phone camera shots work fine.`,
+        reason: `Image is too small (${metadata.width}x${metadata.height}). Try a clearer, closer photo, most phone camera shots work fine.`,
         width: metadata.width,
         height: metadata.height,
       };
@@ -71,7 +71,7 @@ export class QualityGateService {
     if (durationSeconds > maxSeconds) {
       return {
         passed: false,
-        reason: `Video is ${durationSeconds}s — this tier's limit is ${maxSeconds}s.`,
+        reason: `Video is ${durationSeconds}s, this tier's limit is ${maxSeconds}s.`,
       };
     }
     return { passed: true };

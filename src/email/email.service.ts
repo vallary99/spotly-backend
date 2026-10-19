@@ -140,7 +140,7 @@ export class EmailService {
       `
         <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; color: #43352F;">
           <h1 style="color: #7A3C2C; font-size: 22px;">Welcome to Spotly, ${escapeHtml(name)}!</h1>
-          <p>You're in. Start exploring Nairobi's first 200 businesses — save your favorites,
+          <p>You're in. Start exploring Nairobi's first 200 businesses, save your favorites,
           leave reviews, and find your next spot.</p>
           <p style="margin-top: 24px;">
             <a href="https://spotly.co.ke" style="background:#C7653A;color:#fff;padding:12px 24px;border-radius:999px;text-decoration:none;">
@@ -178,7 +178,7 @@ export class EmailService {
           <h1 style="color: #7A3C2C; font-size: 22px;">Your gallery has more room to grow</h1>
           <p>Hi ${escapeHtml(ownerName)}, ${escapeHtml(businessName)} is live on Spotly with
           ${currentCount} of ${maxCount} photos used.</p>
-          <p>Businesses with a fuller gallery tend to get more views and saves — it only takes a
+          <p>Businesses with a fuller gallery tend to get more views and saves, it only takes a
           couple of minutes to add more from your dashboard.</p>
           <p style="margin-top: 24px;">
             <a href="https://spotly.co.ke/dashboard" style="background:#C7653A;color:#fff;padding:12px 24px;border-radius:999px;text-decoration:none;">
@@ -297,7 +297,7 @@ export class EmailService {
           <p>Hi ${escapeHtml(ownerName)}, your listing has been hidden from public browse and search on Spotly.</p>
           ${reasonBlock}
           ${untilBlock}
-          <p>You can still see and edit your business profile — this isn't a deletion. If you think this
+          <p>You can still see and edit your business profile, this isn't a deletion. If you think this
           was a mistake or want to resolve it, reply to this email and we'll take a look.</p>
         </div>
       `;
@@ -321,7 +321,7 @@ export class EmailService {
         <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; color: #43352F;">
           <h1 style="color: #7A3C2C; font-size: 22px;">${escapeHtml(businessName)} is back</h1>
           <p>Hi ${escapeHtml(ownerName)}, your listing is visible again in public browse and search on
-          Spotly — thanks for your patience.</p>
+          Spotly, thanks for your patience.</p>
         </div>
       `;
     const result = await this.send({ to, subject, html });
@@ -349,7 +349,7 @@ export class EmailService {
         </div>
       `;
     const result = await this.send({ to, subject, html });
-    await this.logAutomaticSend({ recipientEmail: to, templateId, templateName: 'Made in Kenya — Approved', subject, businessId, businessName });
+    await this.logAutomaticSend({ recipientEmail: to, templateId, templateName: 'Made in Kenya - Approved', subject, businessId, businessName });
     return result;
   }
 
@@ -373,7 +373,7 @@ export class EmailService {
         </div>
       `;
     const result = await this.send({ to, subject, html });
-    await this.logAutomaticSend({ recipientEmail: to, templateId, templateName: 'Made in Kenya — Not Approved', subject, businessId, businessName });
+    await this.logAutomaticSend({ recipientEmail: to, templateId, templateName: 'Made in Kenya - Not Approved', subject, businessId, businessName });
     return result;
   }
 
@@ -394,7 +394,7 @@ export class EmailService {
           <h1 style="color: #7A3C2C; font-size: 22px;">One photo away from being discovered</h1>
           <p>Hi ${escapeHtml(ownerName)},</p>
           <p>${escapeHtml(businessName)} is set up on Spotly, but it still isn't visible to people
-          browsing the app — that just needs one photo. Add it whenever you're ready and your
+          browsing the app, that just needs one photo. Add it whenever you're ready and your
           business goes live right away.</p>
           <p>Best,<br />The Spotly Team</p>
         </div>
@@ -472,7 +472,7 @@ export class EmailService {
         <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; color: #43352F;">
           <h1 style="color: #7A3C2C; font-size: 22px;">Try ${escapeHtml(tier)}, on the house</h1>
           <p>Hi ${escapeHtml(ownerName)}, ${escapeHtml(businessName)} is eligible for a free
-          ${days}-day trial of Spotly's ${escapeHtml(tier)} plan — more photos, more videos, and
+          ${days}-day trial of Spotly's ${escapeHtml(tier)} plan, more photos, more videos, and
           room to host more experiences.</p>
           <p style="margin-top: 24px;">
             <a href="https://spotly.co.ke/dashboard" style="background:#C7653A;color:#fff;padding:12px 24px;border-radius:999px;text-decoration:none;">
@@ -502,7 +502,7 @@ export class EmailService {
       html: `
         <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; color: #43352F;">
           <h1 style="color: #7A3C2C; font-size: 22px;">Verify your email</h1>
-          <p>Hi ${escapeHtml(name)}, one quick step to finish setting up your Spotly account — confirm this is really your email address. This link expires in 24 hours.</p>
+          <p>Hi ${escapeHtml(name)}, one quick step to finish setting up your Spotly account, confirm this is really your email address. This link expires in 24 hours. If it does, don't worry: just sign up again with the same email and we'll send a fresh one.</p>
           <p style="margin-top: 24px;">
             <a href="${verifyUrl}" style="background:#C7653A;color:#fff;padding:12px 24px;border-radius:999px;text-decoration:none;">
               Verify email
@@ -534,7 +534,7 @@ export class EmailService {
             </a>
           </p>
           <p style="margin-top: 24px; font-size: 13px; color: #9E6B4A;">
-            Didn't request this? You can safely ignore this email — your password won't change unless you click the link above.
+            Didn't request this? You can safely ignore this email, your password won't change unless you click the link above.
           </p>
         </div>
       `,
@@ -641,6 +641,29 @@ export class EmailService {
   ): void {
     runInBackground(this.logger, `trial-offer ${to}`, () =>
       this.sendFreeTrialOfferEmail(to, ownerName, businessName, businessId, tier, days),
+    );
+  }
+
+  queueSignupExpiredEmail(to: string, name: string, siteUrl: string): void {
+    runInBackground(this.logger, `signup-expired ${to}`, () =>
+      this.send({
+        to,
+        subject: 'Finish signing up for Spotly',
+        html: `
+        <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; color: #43352F;">
+          <h1 style="color: #7A3C2C; font-size: 22px;">Your signup link expired</h1>
+          <p>Hi ${escapeHtml(name)}, the link to confirm your email for Spotly has expired, so your signup wasn't completed. No harm done: just sign up again with this same email and we'll send a fresh link.</p>
+          <p style="margin-top: 24px;">
+            <a href="${siteUrl}" style="background:#C7653A;color:#fff;padding:12px 24px;border-radius:999px;text-decoration:none;">
+              Sign up again
+            </a>
+          </p>
+          <p style="margin-top: 24px; font-size: 13px; color: #9E6B4A;">
+            Didn't try to join Spotly? You can safely ignore this email. We won't send another.
+          </p>
+        </div>
+      `,
+      }),
     );
   }
 

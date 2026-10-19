@@ -59,6 +59,11 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true })
   emailVerificationExpiresAt: Date | null;
 
+  // Set when the one-time "signup expired, try again" email goes out, so
+  // it is never sent twice (see UnverifiedSignupService).
+  @Column({ type: 'timestamptz', nullable: true })
+  expiryNoticeSentAt: Date | null;
+
   @Column()
   name: string;
 

@@ -273,7 +273,7 @@ export class BusinessService {
     const requestingUser = await this.users.findOne({ where: { id: userId } });
     if (!requestingUser?.emailVerified) {
       throw new ForbiddenException(
-        'Please verify your email address before listing a business — check your inbox for the verification link, or request a new one.',
+        'Please verify your email address before listing a business, check your inbox for the verification link, or request a new one.',
       );
     }
 

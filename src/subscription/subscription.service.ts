@@ -103,7 +103,7 @@ export class SubscriptionService {
       usage: { profileViews: business.profileViews, savesCount: business.savesCount },
       shouldPromptUpgrade,
       upgradeMessage: shouldPromptUpgrade
-        ? `You've had ${business.profileViews} people view your listing this month — Growth gets you into more searches.`
+        ? `You've had ${business.profileViews} people view your listing this month, Growth gets you into more searches.`
         : null,
     };
   }

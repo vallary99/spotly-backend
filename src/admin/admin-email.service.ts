@@ -115,7 +115,7 @@ export class AdminEmailService {
 
     const { results } = await this.adminBusiness.findAll({ ...params.filters, limit: MAX_RECIPIENTS_PER_SEND });
     if (results.length === 0) {
-      throw new BadRequestException('No businesses match those filters — nothing to send.');
+      throw new BadRequestException('No businesses match those filters, nothing to send.');
     }
 
     let queued = 0;
@@ -193,7 +193,7 @@ export class AdminEmailService {
       throw new BadRequestException('At least one recipient email is required.');
     }
     if (emails.length > MAX_RECIPIENTS_PER_SEND) {
-      throw new BadRequestException(`Too many recipients — ${MAX_RECIPIENTS_PER_SEND} max per send.`);
+      throw new BadRequestException(`Too many recipients, ${MAX_RECIPIENTS_PER_SEND} max per send.`);
     }
 
     for (const to of emails) {

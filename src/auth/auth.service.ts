@@ -62,7 +62,7 @@ export class AuthService {
     // in yet). They're only ever issued a session once they actually
     // verify (see verifyEmail below) or log in after doing so.
     return {
-      message: 'Account created — check your email to verify it.',
+      message: 'Account created, check your email to verify it.',
       email: user.email,
       verificationExpiresAt: user.emailVerificationExpiresAt,
     };
@@ -95,7 +95,7 @@ export class AuthService {
       throw new GoneException('Your verification window has closed, so this signup was cancelled. Please sign up again with this email.');
     }
     if (!user.emailVerified) {
-      throw new ForbiddenException('Please verify your email before logging in — check your inbox, or request a new link.');
+      throw new ForbiddenException('Please verify your email before logging in, check your inbox, or request a new link.');
     }
     return this.issueToken(user);
   }
@@ -167,14 +167,14 @@ export class AuthService {
   async verifyEmail(token: string) {
     const user = await this.users.findOne({ where: { emailVerificationToken: token } });
     if (!user || !user.emailVerificationExpiresAt || user.emailVerificationExpiresAt < new Date()) {
-      throw new UnauthorizedException('This verification link is invalid or has expired — request a new one.');
+      throw new UnauthorizedException('This verification link is invalid or has expired, request a new one.');
     }
     user.emailVerified = true;
     user.emailVerificationToken = null;
     user.emailVerificationExpiresAt = null;
     await this.users.save(user);
     const auth = await this.issueToken(user);
-    return { message: 'Email verified — thanks for confirming!', ...auth };
+    return { message: 'Email verified, thanks for confirming!', ...auth };
   }
 
   // POST /auth/forgot-password — deliberately always returns the same
@@ -198,13 +198,13 @@ export class AuthService {
   async resetPassword(token: string, newPassword: string) {
     const user = await this.users.findOne({ where: { passwordResetToken: token } });
     if (!user || !user.passwordResetExpiresAt || user.passwordResetExpiresAt < new Date()) {
-      throw new UnauthorizedException('This reset link is invalid or has expired — request a new one.');
+      throw new UnauthorizedException('This reset link is invalid or has expired, request a new one.');
     }
     user.passwordHash = await bcrypt.hash(newPassword, 10);
     user.passwordResetToken = null;
     user.passwordResetExpiresAt = null;
     await this.users.save(user);
-    return { message: 'Password updated — you can now log in with your new password.' };
+    return { message: 'Password updated, you can now log in with your new password.' };
   }
 
   // Used by the Google callback route. Finds an existing user by email

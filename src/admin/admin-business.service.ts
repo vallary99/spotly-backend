@@ -265,7 +265,7 @@ export class AdminBusinessService {
     const business = await this.businesses.findOne({ where: { id }, relations: ['owner'] });
     if (!business) throw new NotFoundException('Business not found.');
     if (business.tier === 'STARTER') {
-      throw new BadRequestException('A discount on a free tier is meaningless — grant a trial offer instead.');
+      throw new BadRequestException('A discount on a free tier is meaningless, grant a trial offer instead.');
     }
     business.discountPercent = discountPercent;
     const saved = await this.businesses.save(business);
@@ -293,7 +293,7 @@ export class AdminBusinessService {
     const business = await this.businesses.findOne({ where: { id }, relations: ['owner'] });
     if (!business) throw new NotFoundException('Business not found.');
     if (business.tier !== 'STARTER') {
-      throw new BadRequestException('This business is already on a paid tier — a trial offer is only for Starter businesses.');
+      throw new BadRequestException('This business is already on a paid tier, a trial offer is only for Starter businesses.');
     }
     business.trialOfferTier = tier as any;
     business.trialOfferDays = days;

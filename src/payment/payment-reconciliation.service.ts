@@ -101,7 +101,7 @@ export class PaymentReconciliationService {
   // right now.
   async reconcileOne(paymentId: string): Promise<{ resultCode: string; resultDesc: string } | { skipped: string }> {
     if (!this.daraja.isConfigured()) {
-      return { skipped: 'M-Pesa is not configured (simulated/dev mode) — nothing to query.' };
+      return { skipped: 'M-Pesa is not configured (simulated/dev mode), nothing to query.' };
     }
     const payment = await this.payments.findOne({ where: { id: paymentId } });
     if (!payment) throw new Error('Payment not found.');
@@ -109,7 +109,7 @@ export class PaymentReconciliationService {
       return { skipped: 'This payment has no CheckoutRequestID to query.' };
     }
     if (payment.status !== PaymentStatus.PENDING) {
-      return { skipped: `Already ${payment.status} — nothing to reconcile.` };
+      return { skipped: `Already ${payment.status}, nothing to reconcile.` };
     }
 
     const result = await this.daraja.queryStkPushStatus(payment.checkoutRequestId);

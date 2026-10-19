@@ -11,6 +11,7 @@ import { UsageService } from './usage.service';
 import { BillingService } from './billing.service';
 import { ExperienceExpiryService } from './experience-expiry.service';
 import { ListingLifecycleService } from './listing-lifecycle.service';
+import { UnverifiedSignupService } from './unverified-signup.service';
 import { SchedulerService } from './scheduler.service';
 import { EmailModule } from '../email/email.module';
 import { SystemConfigModule } from '../config/config.module';
@@ -38,6 +39,7 @@ import { PaymentModule } from '../payment/payment.module';
     BillingService,
     ExperienceExpiryService,
     ListingLifecycleService,
+    UnverifiedSignupService,
     SchedulerService,
   ],
   exports: [
