@@ -9,6 +9,7 @@ import { TierConfigService } from '../subscription/tier-config.service';
 import { QualityGateService } from '../media/quality-gate.service';
 import { StorageService } from '../media/storage.service';
 import { withBudgetFallback } from './experience.util';
+import { RecapService } from '../recap/recap.service';
 
 @Injectable()
 export class ExperienceService {
@@ -18,6 +19,7 @@ export class ExperienceService {
     private tierConfig: TierConfigService,
     private qualityGate: QualityGateService,
     private storage: StorageService,
+    private recap: RecapService,
   ) {}
 
   // POST /businesses/:id/experience-image — a lighter-weight sibling to
@@ -119,6 +121,8 @@ export class ExperienceService {
   // check at the moment a draft actually goes live, rather than
   // duplicating this logic (Val, Sep 2026's draft feature).
   private async enforceExperienceSlotLimit(business: Business) {
+    // Post-event highlights flow: a paused host can't publish new events.
+    await this.recap.assertPublishAllowed(business);
     const limits = await this.tierConfig.getLimits(business.tier);
     if (limits.concurrentExperiences !== null) {
       // Premium: a concurrently-live cap (FR-11.2) — how many

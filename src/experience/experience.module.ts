@@ -6,9 +6,10 @@ import { ExperienceService } from './experience.service';
 import { ExperienceController } from './experience.controller';
 import { SubscriptionModule } from '../subscription/subscription.module';
 import { MediaModule } from '../media/media.module';
+import { RecapModule } from '../recap/recap.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Experience, Business]), SubscriptionModule, MediaModule],
+  imports: [TypeOrmModule.forFeature([Experience, Business]), SubscriptionModule, MediaModule, RecapModule],
   providers: [ExperienceService],
   controllers: [ExperienceController],
   exports: [TypeOrmModule],

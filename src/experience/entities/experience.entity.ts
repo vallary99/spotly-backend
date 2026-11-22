@@ -116,6 +116,16 @@ export class Experience {
   @Column({ default: false })
   isDraft: boolean;
 
+  // Post-event highlights flow (see RecapService). recapNudgeStage:
+  // 0 none sent, 1/2/3 reminders sent, 4 flow ended with no response,
+  // 5 highlights received. recapDismissedAt: the host said "we didn't
+  // take photos", which takes the event out of the flow entirely.
+  @Column({ type: 'smallint', default: 0 })
+  recapNudgeStage: number;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  recapDismissedAt: Date | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

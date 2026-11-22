@@ -18,6 +18,7 @@ import { SystemConfigService } from '../config/system-config.service';
 import { AdminReviewService } from './admin-review.service';
 import { AdminUsersService } from './admin-users.service';
 import { AdminBetaService } from './admin-beta.service';
+import { RecapService } from '../recap/recap.service';
 import { PaymentReconciliationService } from '../payment/payment-reconciliation.service';
 
 // Platform-operator-only — meant to be called from the separate
@@ -40,7 +41,16 @@ export class AdminController {
     private paymentReconciliation: PaymentReconciliationService,
     private adminUsers: AdminUsersService,
     private adminBeta: AdminBetaService,
+    private recap: RecapService,
   ) {}
+
+  // --- Post-event highlights flow ---
+  // Lifts a publishing pause (an appeal) and excuses the events that were
+  // counted against the host.
+  @Post('businesses/:id/recap-reset')
+  resetRecap(@Param('id') id: string) {
+    return this.recap.adminReset(id);
+  }
 
   // --- Beta program ---
   @Get('beta')

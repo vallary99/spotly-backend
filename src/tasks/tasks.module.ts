@@ -17,6 +17,7 @@ import { EmailModule } from '../email/email.module';
 import { SystemConfigModule } from '../config/config.module';
 import { SubscriptionModule } from '../subscription/subscription.module';
 import { PaymentModule } from '../payment/payment.module';
+import { RecapModule } from '../recap/recap.module';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { PaymentModule } from '../payment/payment.module';
     SystemConfigModule,
     SubscriptionModule,
     PaymentModule,
+    RecapModule,
   ],
   providers: [
     ModerationService,

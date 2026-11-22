@@ -84,6 +84,21 @@ export class Business {
   @Column({ unique: true })
   ownerId: string;
 
+  // Post-event highlights flow (see RecapService): a warning, then a
+  // pause on publishing NEW events only. All null for a host in good
+  // standing.
+  @Column({ type: 'timestamptz', nullable: true })
+  recapWarningSentAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  recapFinalWarningSentAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  recapDeadlineAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  publishPausedAt: Date | null;
+
   @OneToOne(() => User, (user) => user.business)
   @JoinColumn({ name: 'ownerId' })
   owner: User;

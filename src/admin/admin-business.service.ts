@@ -105,6 +105,7 @@ export class AdminBusinessService {
         profileViews: b.profileViews,
         savesCount: b.savesCount,
         isSuspended: b.isSuspended,
+        publishPaused: !!b.publishPausedAt,
         suspendedUntil: b.suspendedUntil,
         isHiddenGem: b.isHiddenGem,
         isBetaPartner: b.firstCohortPremiumTrial,

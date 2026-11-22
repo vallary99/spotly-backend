@@ -1,3 +1,4 @@
+import { RECAP_TEMPLATES } from './recap-templates';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -403,6 +404,38 @@ export class EmailService {
     await this.logAutomaticSend({ recipientEmail: to,
       templateId,
       templateName: 'Pending Discovery Reminder',
+      subject,
+      businessId,
+      businessName,
+    });
+    return result;
+  }
+
+
+  // Post-event host flow (RecapService). Uses the admin-editable row for
+  // `key` if present, else the built-in copy. Variable values are HTML-
+  // escaped in the body but left raw in the subject, since an event title
+  // is host-supplied text and these emails are sent as HTML.
+  async sendRecapEmail(
+    key: string,
+    to: string,
+    vars: Record<string, string>,
+    businessId: string,
+    businessName: string,
+  ) {
+    const row = await this.templates.findOne({ where: { key } });
+    const def = RECAP_TEMPLATES.find((t) => t.key === key);
+    const subjectSrc = row?.subject ?? def?.subject ?? '';
+    const bodySrc = row?.body ?? def?.body ?? '';
+    const fill = (text: string, escape: boolean) =>
+      text.replace(/\{\{(\w+)\}\}/g, (_m, k) => (escape ? escapeHtml(vars[k] ?? '') : (vars[k] ?? '')));
+    const subject = fill(subjectSrc, false);
+    const html = fill(bodySrc, true);
+    const result = await this.send({ to, subject, html });
+    await this.logAutomaticSend({
+      recipientEmail: to,
+      templateId: row?.id ?? null,
+      templateName: row?.name ?? def?.name ?? key,
       subject,
       businessId,
       businessName,

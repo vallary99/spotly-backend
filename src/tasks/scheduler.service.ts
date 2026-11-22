@@ -8,6 +8,7 @@ import { UsageService } from './usage.service';
 import { ExperienceExpiryService } from './experience-expiry.service';
 import { BillingService } from './billing.service';
 import { ListingLifecycleService } from './listing-lifecycle.service';
+import { RecapService } from '../recap/recap.service';
 import { UnverifiedSignupService } from './unverified-signup.service';
 import { PaymentReconciliationService } from '../payment/payment-reconciliation.service';
 
@@ -28,6 +29,7 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
     private listingLifecycle: ListingLifecycleService,
     private paymentReconciliation: PaymentReconciliationService,
     private unverifiedSignups: UnverifiedSignupService,
+    private recap: RecapService,
   ) {}
 
   onModuleInit(): void {
@@ -71,6 +73,11 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
         name: 'payment-reconciliation',
         everyMs: 5 * MINUTE,
         run: () => this.paymentReconciliation.sweepPendingPayments(),
+      },
+      {
+        name: 'post-event-recap',
+        everyMs: HOUR,
+        run: () => this.recap.sweep(),
       },
       {
         name: 'unverified-signup-notice',
