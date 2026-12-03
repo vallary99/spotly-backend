@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import {
   BadRequestException,
   ForbiddenException,
@@ -259,5 +260,46 @@ export class MediaService {
     media.focalX = Math.max(0, Math.min(100, x));
     media.focalY = Math.max(0, Math.min(100, y));
     return this.mediaRepo.save(media);
+  }
+
+  // POST /businesses/:id/profile-photo. The browser sends a square crop;
+  // the server re-encodes it to a 512px JPEG (also strips location data)
+  // and replaces the previous photo. Deliberately lighter than the gallery
+  // quality gate: a profile photo only has to be readable and not tiny.
+  async setProfilePhoto(businessId: string, ownerId: string, buffer: Buffer) {
+    const business = await this.businesses.findOne({ where: { id: businessId } });
+    if (!business) throw new NotFoundException('Business not found.');
+    if (business.ownerId !== ownerId) throw new ForbiddenException('You do not own this business.');
+
+    let out: Buffer;
+    try {
+      const sharp = (await import('sharp')).default;
+      const meta = await sharp(buffer).metadata();
+      if (!meta.width || !meta.height || Math.min(meta.width, meta.height) < 200) {
+        throw new BadRequestException('That photo is too small. Please choose one at least 200 pixels wide.');
+      }
+      out = await sharp(buffer).rotate().resize(512, 512, { fit: 'cover' }).jpeg({ quality: 85 }).toBuffer();
+    } catch (err) {
+      if (err instanceof BadRequestException) throw err;
+      throw new BadRequestException("We couldn't read that image. Please try a different photo.");
+    }
+
+    const storageKey = `businesses/${businessId}/profile/${randomUUID()}.jpg`;
+    await this.storage.saveFile(out, storageKey);
+    const url = this.storage.publicUrlForKey(storageKey);
+    const oldKey = business.profilePhotoKey;
+    await this.businesses.update(businessId, { profilePhotoUrl: url, profilePhotoKey: storageKey });
+    if (oldKey) await this.storage.deleteObject(oldKey).catch(() => {});
+    return { url };
+  }
+
+  async removeProfilePhoto(businessId: string, ownerId: string) {
+    const business = await this.businesses.findOne({ where: { id: businessId } });
+    if (!business) throw new NotFoundException('Business not found.');
+    if (business.ownerId !== ownerId) throw new ForbiddenException('You do not own this business.');
+    const oldKey = business.profilePhotoKey;
+    await this.businesses.update(businessId, { profilePhotoUrl: null, profilePhotoKey: null });
+    if (oldKey) await this.storage.deleteObject(oldKey).catch(() => {});
+    return { removed: true };
   }
 }

@@ -29,7 +29,6 @@ export class HomeService {
     category?: string;
     categories?: string;
     q?: string;
-    isHiddenGem?: boolean;
   }) {
     const baseQb = () => {
       const qb = this.businesses.createQueryBuilder('b');

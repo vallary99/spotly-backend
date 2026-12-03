@@ -6,7 +6,7 @@ import { AdminAnalyticsService } from './admin-analytics.service';
 import { AdminBusinessService } from './admin-business.service';
 import { AdminModerationService } from './admin-moderation.service';
 import { AdminEmailService } from './admin-email.service';
-import { AdminBusinessQueryDto, SuspendBusinessDto, SetHiddenGemDto, DiscountCampaignDto, TrialCampaignDto, GrantDiscountDto, GrantTrialOfferDto, TransactionQueryDto } from './dto/admin-business.dto';
+import { AdminBusinessQueryDto, SuspendBusinessDto, DiscountCampaignDto, TrialCampaignDto, GrantDiscountDto, GrantTrialOfferDto, TransactionQueryDto } from './dto/admin-business.dto';
 import { AdminTransactionsService } from './admin-transactions.service';
 import { CreateEmailTemplateDto, UpdateEmailTemplateDto, PreviewEmailDto, SendEmailDto, SendManualEmailDto } from './dto/admin-email.dto';
 import { TierConfigService } from '../subscription/tier-config.service';
@@ -147,11 +147,6 @@ export class AdminController {
   @Put('businesses/:id/unsuspend')
   unsuspend(@Param('id') id: string) {
     return this.adminBusiness.unsuspend(id);
-  }
-
-  @Put('businesses/:id/hidden-gem')
-  setHiddenGem(@Param('id') id: string, @Body() dto: SetHiddenGemDto) {
-    return this.adminBusiness.setHiddenGem(id, dto.value);
   }
 
   // --- Package pricing/limits ---

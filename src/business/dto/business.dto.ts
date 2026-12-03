@@ -99,9 +99,6 @@ export class CreateBusinessDto {
   @IsEnum(ReservationPolicy)
   reservationPolicy?: ReservationPolicy; // RESERVATION_ONLY | WALK_IN_ONLY | BOTH
 
-  @IsOptional()
-  @IsBoolean()
-  isHiddenGem?: boolean;
 }
 
 export class UpdateBusinessDto {
@@ -183,9 +180,6 @@ export class UpdateBusinessDto {
   @IsEnum(ReservationPolicy)
   reservationPolicy?: ReservationPolicy;
 
-  @IsOptional()
-  @IsBoolean()
-  isHiddenGem?: boolean;
 }
 
 // PATCH /businesses/:id/cover-photo — a business owner choosing which

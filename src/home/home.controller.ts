@@ -14,8 +14,7 @@ export class HomeController {
     @Query('category') category?: string,
     @Query('categories') categories?: string,
     @Query('q') q?: string,
-    @Query('isHiddenGem') isHiddenGem?: string,
   ) {
-    return this.service.getHome({ city, neighborhood, category, categories, q, isHiddenGem: isHiddenGem === 'true' });
+    return this.service.getHome({ city, neighborhood, category, categories, q });
   }
 }

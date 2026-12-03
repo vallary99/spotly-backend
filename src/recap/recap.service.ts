@@ -24,6 +24,10 @@ const SEND_HOUR_FROM = 9;
 const SEND_HOUR_TO = 18;
 // Don't nudge a host who has an event about to start.
 const UPCOMING_EVENT_SKIP_DAYS = 3;
+// "We didn't take photos" can be used this many times in a rolling window
+// before the host has to add something instead.
+const DISMISSALS_ALLOWED = 2;
+const DISMISSAL_WINDOW_DAYS = 90;
 
 const END_EXPR = 'COALESCE(e."endsAt", e."startsAt")';
 
@@ -65,12 +69,16 @@ export class RecapService {
   }
 
   private async lastMediaAt(businessId: string): Promise<Date | null> {
-    const row = await this.media
-      .createQueryBuilder('m')
-      .select('MAX(m."createdAt")', 'max')
-      .where('m."businessId" = :businessId', { businessId })
-      .getRawOne();
-    return row?.max ? new Date(row.max) : null;
+    // A gallery upload or a posted highlight both count as "added
+    // something", so a host who posts a Highlights video is covered.
+    const rows = await this.media.query(
+      `SELECT GREATEST(
+         (SELECT max(m."createdAt") FROM media m WHERE m."businessId" = $1),
+         (SELECT max(h."createdAt") FROM highlights h WHERE h."businessId" = $1 AND h.status <> 'REMOVED')
+       ) AS max`,
+      [businessId],
+    );
+    return rows?.[0]?.max ? new Date(rows[0].max) : null;
   }
 
   // Completed, non-draft events that finished more than FLOW_DAYS ago, after
@@ -81,7 +89,10 @@ export class RecapService {
        WHERE e."businessId" = $1 AND e."isDraft" = false AND e."recapDismissedAt" IS NULL
          AND ${END_EXPR} < now() - ($2::int * interval '1 day')
          AND ${END_EXPR} > $3
-         AND ${END_EXPR} >= COALESCE((SELECT max(m."createdAt") FROM media m WHERE m."businessId" = e."businessId"), '-infinity'::timestamptz)`,
+         AND ${END_EXPR} >= COALESCE(GREATEST(
+           (SELECT max(m."createdAt") FROM media m WHERE m."businessId" = e."businessId"),
+           (SELECT max(h."createdAt") FROM highlights h WHERE h."businessId" = e."businessId" AND h.status <> 'REMOVED')
+         ), '-infinity'::timestamptz)`,
       [businessId, FLOW_DAYS, since],
     );
     return rows?.[0]?.n ?? 0;
@@ -330,6 +341,16 @@ export class RecapService {
     return business;
   }
 
+  private async hostDismissalsInWindow(businessId: string): Promise<number> {
+    const rows = await this.experiences.query(
+      `SELECT count(*)::int AS n FROM experiences e
+       WHERE e."businessId" = $1 AND e."recapDismissedByHost" = true
+         AND e."recapDismissedAt" > now() - ($2::int * interval '1 day')`,
+      [businessId, DISMISSAL_WINDOW_DAYS],
+    );
+    return rows?.[0]?.n ?? 0;
+  }
+
   // Powers the dashboard card and banners.
   async status(businessId: string, userId: string) {
     const business = await this.getOwnedBusiness(businessId, userId);
@@ -345,8 +366,10 @@ export class RecapService {
     );
     const pending = rows.filter((r) => !lastMedia || lastMedia.getTime() < new Date(r.endedAt).getTime());
     const missed = await this.missedCount(businessId, since);
+    const used = await this.hostDismissalsInWindow(businessId);
 
     return {
+      dismissalsLeft: Math.max(0, DISMISSALS_ALLOWED - used),
       event: pending[0] ? { id: pending[0].id, title: pending[0].title, endedAt: pending[0].endedAt } : null,
       warning:
         business.recapWarningSentAt && !business.publishPausedAt && business.recapDeadlineAt
@@ -361,8 +384,15 @@ export class RecapService {
     const experience = await this.experiences.findOne({ where: { id: experienceId }, relations: ['business'] });
     if (!experience) throw new NotFoundException('Experience not found.');
     if (experience.business.ownerId !== userId) throw new ForbiddenException('You do not own this experience.');
-    await this.experiences.update(experienceId, { recapDismissedAt: new Date() });
-    return { dismissed: true };
+    if (experience.recapDismissedAt) return { dismissed: true, dismissalsLeft: 0 };
+    const used = await this.hostDismissalsInWindow(experience.businessId);
+    if (used >= DISMISSALS_ALLOWED) {
+      throw new ForbiddenException(
+        'You have used your skips for now. Please add a photo, a short video or a written recap to your gallery for this event.',
+      );
+    }
+    await this.experiences.update(experienceId, { recapDismissedAt: new Date(), recapDismissedByHost: true });
+    return { dismissed: true, dismissalsLeft: Math.max(0, DISMISSALS_ALLOWED - used - 1) };
   }
 
   // Admin override for an appeal ("reply to this email and we'll help").

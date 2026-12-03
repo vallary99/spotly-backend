@@ -25,10 +25,6 @@ export class AdminBusinessQueryDto {
   @IsBoolean()
   isSuspended?: boolean;
 
-  @IsOptional()
-  @Type(() => Boolean)
-  @IsBoolean()
-  isHiddenGem?: boolean;
 
   @IsOptional()
   @Type(() => Boolean)
@@ -82,11 +78,6 @@ export class SuspendBusinessDto {
   @IsOptional()
   @IsString()
   until?: string;
-}
-
-export class SetHiddenGemDto {
-  @IsBoolean()
-  value: boolean;
 }
 
 export class DiscountCampaignDto extends AdminBusinessQueryDto {

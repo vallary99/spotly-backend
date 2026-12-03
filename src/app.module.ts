@@ -18,6 +18,7 @@ import { HomeModule } from './home/home.module';
 import { TasksModule } from './tasks/tasks.module';
 import { AdminModule } from './admin/admin.module';
 import { SystemConfigModule } from './config/config.module';
+import { HighlightsModule } from './highlights/highlights.module';
 
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -55,6 +56,7 @@ import { HealthController } from './health.controller';
     HomeModule,
     AdminModule,
     SystemConfigModule,
+    HighlightsModule,
   ],
   providers: [
     // NFR-7: JWT auth + role-based guards applied globally; individual

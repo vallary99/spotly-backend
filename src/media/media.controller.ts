@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Param, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Param, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { MediaService } from './media.service';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -76,5 +76,24 @@ export class MediaController {
     @Body('y') y: number,
   ) {
     return this.service.setFocalPoint(businessId, mediaId, user.userId, x, y);
+  }
+}
+
+
+// Business profile photo (Val, Dec 2026): the round avatar on Highlights.
+@Controller('businesses/:id/profile-photo')
+export class ProfilePhotoController {
+  constructor(private service: MediaService) {}
+
+  @Post()
+  @UseInterceptors(FileInterceptor('file'))
+  upload(@CurrentUser() user: any, @Param('id') businessId: string, @UploadedFile() file: any) {
+    if (!file?.buffer) throw new BadRequestException('Please choose a photo.');
+    return this.service.setProfilePhoto(businessId, user.userId, file.buffer);
+  }
+
+  @Delete()
+  remove(@CurrentUser() user: any, @Param('id') businessId: string) {
+    return this.service.removeProfilePhoto(businessId, user.userId);
   }
 }

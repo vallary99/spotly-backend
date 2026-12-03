@@ -126,6 +126,12 @@ export class Experience {
   @Column({ type: 'timestamptz', nullable: true })
   recapDismissedAt: Date | null;
 
+  // True when the HOST chose "we didn't take photos" (as opposed to an
+  // admin excusing events during an appeal). Only host dismissals count
+  // toward the dismissal cap.
+  @Column({ default: false })
+  recapDismissedByHost: boolean;
+
   @CreateDateColumn()
   createdAt: Date;
 

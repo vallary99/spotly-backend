@@ -4,7 +4,7 @@ import { Media } from './entities/media.entity';
 import { Business } from '../business/entities/business.entity';
 import { User } from '../auth/entities/user.entity';
 import { MediaService } from './media.service';
-import { MediaController } from './media.controller';
+import { MediaController, ProfilePhotoController } from './media.controller';
 import { QualityGateService } from './quality-gate.service';
 import { StorageService } from './storage.service';
 import { SubscriptionModule } from '../subscription/subscription.module';
@@ -19,7 +19,7 @@ import { EmailModule } from '../email/email.module';
     EmailModule,
   ],
   providers: [MediaService, QualityGateService, StorageService],
-  controllers: [MediaController],
+  controllers: [MediaController, ProfilePhotoController],
   exports: [QualityGateService, StorageService],
 })
 export class MediaModule {}

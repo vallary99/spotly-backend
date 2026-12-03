@@ -23,9 +23,8 @@ export class BusinessController {
     @Query('category') category?: string,
     @Query('categories') categories?: string,
     @Query('q') q?: string,
-    @Query('isHiddenGem') isHiddenGem?: string,
   ) {
-    return this.service.findAll({ city, neighborhood, category, categories, q, isHiddenGem: isHiddenGem === 'true' });
+    return this.service.findAll({ city, neighborhood, category, categories, q });
   }
 
   // GET /businesses/categories — must be declared before GET /:id, or

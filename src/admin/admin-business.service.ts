@@ -18,7 +18,6 @@ export interface AdminBusinessFilters {
   type?: 'VENUE' | 'EXPERIENCE_HOST' | 'MADE_IN_KENYA';
   approvalStatus?: 'APPROVED' | 'PENDING' | 'REJECTED';
   isSuspended?: boolean;
-  isHiddenGem?: boolean;
   // The first 100 businesses, permanently marked at creation (see
   // BusinessService.create) — reused here as the "beta partner" flag
   // (Val, Sep 2026: "mark the first 100 businesses... in a way that we
@@ -64,7 +63,6 @@ export class AdminBusinessService {
     if (filters.type) qb.andWhere('b.type = :type', { type: filters.type });
     if (filters.approvalStatus) qb.andWhere('b."approvalStatus" = :as', { as: filters.approvalStatus });
     if (filters.isSuspended !== undefined) qb.andWhere('b."isSuspended" = :sus', { sus: filters.isSuspended });
-    if (filters.isHiddenGem !== undefined) qb.andWhere('b."isHiddenGem" = :hg', { hg: filters.isHiddenGem });
     if (filters.firstCohortPremiumTrial !== undefined) {
       qb.andWhere('b."firstCohortPremiumTrial" = :fc', { fc: filters.firstCohortPremiumTrial });
     }
@@ -82,6 +80,19 @@ export class AdminBusinessService {
     qb.orderBy(`b.${sortBy}`, sortOrder).take(filters.limit ?? 50).skip(filters.offset ?? 0);
 
     const [results, total] = await qb.getManyAndCount();
+    // Host "we didn't take photos" skips in the last 90 days, so repeat
+    // skippers can be spotted in the table.
+    const skipCounts = new Map<string, number>();
+    if (results.length > 0) {
+      const rows: Array<{ businessId: string; n: number }> = await this.businesses.query(
+        `SELECT e."businessId", count(*)::int AS n FROM experiences e
+         WHERE e."businessId" = ANY($1::uuid[]) AND e."recapDismissedByHost" = true
+           AND e."recapDismissedAt" > now() - interval '90 days'
+         GROUP BY e."businessId"`,
+        [results.map((r) => r.id)],
+      );
+      rows.forEach((r) => skipCounts.set(r.businessId, r.n));
+    }
     return {
       total,
       results: results.map((b) => ({
@@ -106,8 +117,8 @@ export class AdminBusinessService {
         savesCount: b.savesCount,
         isSuspended: b.isSuspended,
         publishPaused: !!b.publishPausedAt,
+        recapSkips: skipCounts.get(b.id) ?? 0,
         suspendedUntil: b.suspendedUntil,
-        isHiddenGem: b.isHiddenGem,
         isBetaPartner: b.firstCohortPremiumTrial,
         isGrandfathered: b.isGrandfathered,
         discountPercent: b.discountPercent,
@@ -168,17 +179,6 @@ export class AdminBusinessService {
       this.email.queueReactivationEmail(business.owner.email, business.owner.name, business.name, business.id);
     }
     return saved;
-  }
-
-  // PUT /admin/businesses/:id/hidden-gem — fulfills "the system will
-  // automatically pick that, or give the admin the power to choose that
-  // in the admin dashboard later." No automatic detection exists yet,
-  // so this is currently the only way isHiddenGem ever becomes true.
-  async setHiddenGem(id: string, value: boolean) {
-    const business = await this.businesses.findOne({ where: { id } });
-    if (!business) throw new NotFoundException('Business not found.');
-    business.isHiddenGem = value;
-    return this.businesses.save(business);
   }
 
   // POST /admin/businesses/discount-campaign — the reward program.

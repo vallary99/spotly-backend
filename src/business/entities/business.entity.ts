@@ -34,6 +34,7 @@ export enum MadeInKenyaCategory {
   ART_CRAFTS = 'ART_CRAFTS',
   JEWELLERY_ACCESSORIES = 'JEWELLERY_ACCESSORIES',
   GIFTS_LIFESTYLE = 'GIFTS_LIFESTYLE',
+  FOOD_DRINKS = 'FOOD_DRINKS',
 }
 
 export enum ApprovalStatus {
@@ -244,16 +245,6 @@ export class Business {
   @Column({ default: false })
   isTrialing: boolean;
 
-  // Self-declared at registration used to be possible; now admin-only
-  // (see AdminController's businesses/:id/hidden-gem endpoint) — "the
-  // system will automatically pick that, or give the admin the power to
-  // choose that." Deliberately separate from `category`: this is a
-  // quality/vibe tag that can apply to a business of ANY category, not
-  // a business type of its own, which is why it's a boolean here rather
-  // than living in the category taxonomy.
-  @Column({ default: false })
-  isHiddenGem: boolean;
-
   // Owner-chosen photo to use as this business's card/homepage
   // thumbnail. Null means "no explicit choice made" — the app falls
   // back to the oldest approved photo (first ever uploaded), same
@@ -263,6 +254,14 @@ export class Business {
   // photo that's since been removed or unapproved.
   @Column({ type: 'varchar', nullable: true })
   coverMediaId: string | null;
+
+  // Round profile photo shown on Highlights and the profile (Val, Dec
+  // 2026). Separate from the gallery so it never uses a photo slot.
+  @Column({ type: 'text', nullable: true })
+  profilePhotoUrl: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  profilePhotoKey: string | null;
 
   // Admin-only suspension (see AdminController). A suspended business is
   // excluded from public listing/search/home (same EXISTS-based gate as

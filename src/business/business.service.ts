@@ -28,11 +28,7 @@ import { withBudgetFallback } from '../experience/experience.util';
 // the list grows organically instead of staying frozen at this seed.
 //
 // Organized to match the 16 quick-filter groups exactly (see
-// QUICK_FILTER_GROUPS in the frontend's app/page.tsx) — "Hidden Gems"
-// from that same reference list is deliberately NOT a category here; it
-// became Business.isHiddenGem instead, since it's a quality/vibe tag
-// that can apply to a business of any category, not a business type of
-// its own.
+// QUICK_FILTER_GROUPS in the frontend's app/page.tsx).
 const SEED_CATEGORIES = [
   // Creative Boost
   'Pottery Studio',
@@ -374,7 +370,6 @@ export class BusinessService {
     category?: string;
     categories?: string;
     q?: string;
-    isHiddenGem?: boolean;
   }) {
     const qb = this.businesses.createQueryBuilder('b');
     this.applyListingFilters(qb, params);
@@ -592,8 +587,7 @@ export class BusinessService {
       category?: string;
       categories?: string;
       q?: string;
-      isHiddenGem?: boolean;
-    },
+      },
   ) {
     // Discoverability is judged differently per business type (Val,
     // Sep 2026): a Venue needs one approved business photo; a Made in
@@ -653,11 +647,6 @@ export class BusinessService {
         .filter(Boolean);
       if (list.length > 0) qb.andWhere('b.categories && :cats', { cats: list });
     }
-    // Combines with any other filter (category, city, etc.) rather than
-    // replacing it — this is what lets "Hidden Gems" be toggled on
-    // alongside a category filter and Open Now (handled client-side) at
-    // the same time, per "can be used concurrently."
-    if (params.isHiddenGem) qb.andWhere('b."isHiddenGem" = true');
     if (params.q) {
       qb.andWhere(
         `(b.name ILIKE :q OR EXISTS (SELECT 1 FROM unnest(b.categories) cat WHERE cat ILIKE :q))`,
