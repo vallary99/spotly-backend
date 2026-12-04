@@ -54,6 +54,7 @@ export class SearchService {
       this.businesses
         .createQueryBuilder('b')
         .where(`${SEARCH_VECTOR_SQL} @@ to_tsquery('english', :tsQuery)`, { tsQuery })
+        .andWhere('b."isOfficial" = false')
         .orderBy(`ts_rank(${SEARCH_VECTOR_SQL}, to_tsquery('english', :tsQuery))`, 'DESC')
         .take(8)
         .getMany(),

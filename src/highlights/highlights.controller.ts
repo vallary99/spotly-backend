@@ -59,6 +59,12 @@ export class HighlightsController {
   }
 
   @Roles(UserRole.BUSINESS_OWNER, UserRole.ADMIN)
+  @Get('businesses/:id/highlights/can-post')
+  canPost(@CurrentUser() user: any, @Param('id') businessId: string) {
+    return this.service.canPost(businessId, user.userId);
+  }
+
+  @Roles(UserRole.BUSINESS_OWNER, UserRole.ADMIN)
   @Get('businesses/:id/highlights')
   mine(@CurrentUser() user: any, @Param('id') businessId: string) {
     return this.service.listForBusiness(businessId, user.userId);

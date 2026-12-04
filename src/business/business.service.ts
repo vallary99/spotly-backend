@@ -550,6 +550,9 @@ export class BusinessService {
     if (business.ownerId !== userId) {
       throw new ForbiddenException('You do not own this business.');
     }
+    if (business.isOfficial) {
+      throw new ForbiddenException('The official Spotly account cannot be deleted.');
+    }
     await this.businesses.remove(business);
     // Same reasoning as create() above — never touches an existing
     // ADMIN's role. Only a genuine BUSINESS_OWNER reverts to REGISTERED
@@ -616,6 +619,8 @@ export class BusinessService {
           (SELECT COUNT(*) FROM media m WHERE m."businessId" = b.id AND m.status = 'APPROVED' AND m.type = 'PHOTO') >= 1
       END
     `);
+    // Spotly's own account never appears as a listing.
+    qb.andWhere('b."isOfficial" = false');
     // A Made in Kenya business awaiting or denied approval never shows
     // publicly — the approved-photo check above wouldn't even catch
     // this on its own, since a PENDING business can't have any photos

@@ -23,7 +23,16 @@ const FEED_PAGE_DEFAULT = 10;
 const FEED_PAGE_MAX = 20;
 
 // Only highlights from listings that are currently visible to the public.
-const VISIBLE_BUSINESS_SQL = `b."listingStatus" = 'ACTIVE' AND b."approvalStatus" = 'APPROVED' AND (b."isSuspended" = false OR (b."suspendedUntil" IS NOT NULL AND b."suspendedUntil" < now()))`;
+// Same rule as the public listings (BusinessService.applyListingFilters):
+// an approved photo (5 for Made in Kenya), or a published experience for an
+// Experience Host, plus approval and no active suspension. Spotly's own
+// official account is always visible. A business that is not public yet
+// cannot post highlights at all (Val, Dec 2026).
+const VISIBLE_BUSINESS_SQL = `(b."isOfficial" = true OR CASE
+    WHEN b.type = 'MADE_IN_KENYA' THEN (SELECT COUNT(*) FROM media m WHERE m."businessId" = b.id AND m.status = 'APPROVED' AND m.type = 'PHOTO') >= 5
+    WHEN b.type = 'EXPERIENCE_HOST' THEN EXISTS (SELECT 1 FROM experiences e WHERE e."businessId" = b.id AND e."isDraft" = false)
+    ELSE (SELECT COUNT(*) FROM media m WHERE m."businessId" = b.id AND m.status = 'APPROVED' AND m.type = 'PHOTO') >= 1
+  END) AND b."approvalStatus" = 'APPROVED' AND (b."isSuspended" = false OR (b."suspendedUntil" IS NOT NULL AND b."suspendedUntil" < now()))`;
 
 @Injectable()
 export class HighlightsService {
@@ -57,6 +66,7 @@ export class HighlightsService {
         neighborhood: r.businessNeighborhood,
         ownerId: r.ownerId,
         profilePhotoUrl: r.businessProfilePhoto,
+        isOfficial: !!r.businessIsOfficial,
       },
     };
   }
@@ -75,7 +85,7 @@ export class HighlightsService {
     return `SELECT h.id, h."businessId", h.caption, h."likeCount", h."approvedAt",
         h."videoUrl", h."durationSeconds",
         b.name AS "businessName", b.slug AS "businessSlug", b.city AS "businessCity",
-        b.neighborhood AS "businessNeighborhood", b."ownerId", b."profilePhotoUrl" AS "businessProfilePhoto"
+        b.neighborhood AS "businessNeighborhood", b."ownerId", b."profilePhotoUrl" AS "businessProfilePhoto", b."isOfficial" AS "businessIsOfficial"
       FROM highlights h
       JOIN businesses b ON b.id = h."businessId"`;
   }
@@ -202,8 +212,24 @@ export class HighlightsService {
 
   // Step 1 of posting: the browser asks where to upload the video to.
   // Same Cloudinary signing as gallery videos, but no gallery slot is used.
-  async uploadUrl(businessId: string, userId: string, ext: string) {
+  // True once the business is visible to the public.
+  async canPost(businessId: string, userId: string): Promise<{ canPost: boolean }> {
     await this.ownedBusiness(businessId, userId);
+    const rows: any[] = await this.highlights.query(
+      `SELECT 1 FROM businesses b WHERE b.id = $1 AND ${VISIBLE_BUSINESS_SQL}`,
+      [businessId],
+    );
+    return { canPost: rows.length > 0 };
+  }
+
+  private async assertCanPost(businessId: string, userId: string) {
+    if (!(await this.canPost(businessId, userId)).canPost) {
+      throw new ForbiddenException('Highlights unlock once your business is visible to the public.');
+    }
+  }
+
+  async uploadUrl(businessId: string, userId: string, ext: string) {
+    await this.assertCanPost(businessId, userId);
     const safeExt = (ext || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'mp4';
     const result: any = this.storage.getPresignedUploadUrl(businessId, safeExt, MediaType.VIDEO);
     if (!result.signedUpload) {
@@ -216,7 +242,7 @@ export class HighlightsService {
   // no review step: it goes live straight away. Reports (3 hide it) and
   // the admin Remove button are the safety net.
   async create(businessId: string, userId: string, dto: { url: string; storageKey: string; durationSeconds: number; caption?: string }) {
-    await this.ownedBusiness(businessId, userId);
+    await this.assertCanPost(businessId, userId);
     const discard = async (msg: string): Promise<never> => {
       if (dto.storageKey?.startsWith(`businesses/${businessId}/`)) await this.storage.deleteObject(dto.storageKey).catch(() => {});
       throw new BadRequestException(msg);

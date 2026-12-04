@@ -107,6 +107,11 @@ export class Business {
   @Column({ type: 'enum', enum: BusinessType })
   type: BusinessType;
 
+  // Spotly's own account (Val, Dec 2026). Posts highlights like any business,
+  // never appears in Discover or search, and can never be deleted.
+  @Column({ default: false })
+  isOfficial: boolean;
+
   // Only meaningful when type === MADE_IN_KENYA; null otherwise. One
   // category per business, not a multi-select (Val, Sep 2026) — each
   // product's own category is simply whichever one its business has,
