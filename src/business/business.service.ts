@@ -648,10 +648,24 @@ export class BusinessService {
       if (list.length > 0) qb.andWhere('b.categories && :cats', { cats: list });
     }
     if (params.q) {
-      qb.andWhere(
-        `(b.name ILIKE :q OR EXISTS (SELECT 1 FROM unnest(b.categories) cat WHERE cat ILIKE :q))`,
-        { q: `%${params.q}%` },
-      );
+      // Every word must match somewhere (name, category, neighborhood or
+      // description), so "restaurants westlands" finds Restaurants in
+      // Westlands. A trailing "s" is dropped so "restaurants" still matches
+      // the category "Restaurant" (Val, Dec 2026).
+      const words = params.q
+        .toLowerCase()
+        .split(/\s+/)
+        .map((w) => w.replace(/[^\p{L}\p{N}]/gu, ''))
+        .filter((w) => w.length >= 2 && !['in', 'at', 'on', 'near', 'the', 'of', 'and', 'for', 'to'].includes(w))
+        .slice(0, 6);
+      words.forEach((w, i) => {
+        const stem = w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w;
+        const key = `qw${i}`;
+        qb.andWhere(
+          `(b.name ILIKE :${key} OR b.neighborhood ILIKE :${key} OR b.description ILIKE :${key} OR EXISTS (SELECT 1 FROM unnest(b.categories) cat WHERE cat ILIKE :${key}))`,
+          { [key]: `%${stem}%` },
+        );
+      });
     }
     return qb;
   }
