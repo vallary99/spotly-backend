@@ -16,7 +16,7 @@ import { EmailSendLog } from '../../email/entities/email-send-log.entity';
 import { SystemConfig } from '../../config/entities/system-config.entity';
 import { Product, ProductImage } from '../../business/entities/product.entity';
 import { Offer } from '../../business/entities/offer.entity';
-import { Highlight, HighlightLike, HighlightReport } from '../../highlights/entities/highlight.entity';
+import { Highlight, HighlightLike, HighlightReport, HighlightView } from '../../highlights/entities/highlight.entity';
 
 // Entities still live beside the module that owns them; this only lists
 // them, so registration never depends on scanning the filesystem.
@@ -61,4 +61,5 @@ export const ENTITIES = [
   Highlight,
   HighlightLike,
   HighlightReport,
+  HighlightView,
 ];

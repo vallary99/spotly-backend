@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Highlight, HighlightLike, HighlightReport, HighlightStatus } from './entities/highlight.entity';
+import { Highlight, HighlightLike, HighlightReport, HighlightStatus, HighlightView } from './entities/highlight.entity';
 import { MediaType } from '../media/entities/media.entity';
 import { Business } from '../business/entities/business.entity';
 import { StorageService } from '../media/storage.service';
@@ -39,6 +39,7 @@ export class HighlightsService {
   constructor(
     @InjectRepository(Highlight) private highlights: Repository<Highlight>,
     @InjectRepository(HighlightLike) private likes: Repository<HighlightLike>,
+    @InjectRepository(HighlightView) private views: Repository<HighlightView>,
     @InjectRepository(HighlightReport) private reports: Repository<HighlightReport>,
     @InjectRepository(Business) private businesses: Repository<Business>,
     private storage: StorageService,
@@ -103,7 +104,7 @@ export class HighlightsService {
   // GET /highlights, newest approved first. Cursor is "<approvedAt ISO>|<id>".
   // A host's own highlights are limited to two in a row so one very active
   // host cannot fill the whole feed.
-  async feed(userId: string | undefined, limitRaw?: number, cursor?: string, businessId?: string) {
+  async feed(userId: string | undefined, limitRaw?: number, cursor?: string, businessId?: string, excludeRaw?: string) {
     const limit = Math.min(Math.max(Number(limitRaw) || FEED_PAGE_DEFAULT, 1), FEED_PAGE_MAX);
     const params: any[] = [];
     const where: string[] = [
@@ -114,6 +115,38 @@ export class HighlightsService {
     if (businessId) {
       params.push(businessId);
       where.push(`h."businessId" = $${params.length}`);
+    }
+    // Highlights this viewer already watched in an earlier session (the app
+    // sends them), so reopening the tab shows a fresh feed (Val, Dec 2026).
+    const exclude = (excludeRaw || '')
+      .split(',')
+      .map((x) => x.trim())
+      .filter((x) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x))
+      .slice(0, 300);
+    if (exclude.length) {
+      params.push(exclude);
+      where.push(`h.id <> ALL($${params.length}::uuid[])`);
+    }
+    // Signed-in viewers: what they watched on any device is skipped.
+    let returning = exclude.length > 0;
+    if (userId) {
+      params.push(userId);
+      where.push(`NOT EXISTS (SELECT 1 FROM highlight_views v WHERE v."highlightId" = h.id AND v."userId" = $${params.length}::uuid)`);
+      returning = returning || (await this.views.count({ where: { userId } })) > 0;
+    }
+    // A brand new viewer starts with Spotly's first two highlights (Val,
+    // Dec 2026). They are exempt from the 30 day window so the welcome pair
+    // stays available, and they are taken out of the normal list below.
+    let welcome: any[] = [];
+    if (!cursor && !businessId && !returning) {
+      welcome = await this.highlights.query(
+        `${this.baseSelect()} WHERE h.status = 'APPROVED' AND b."isOfficial" = true AND ${VISIBLE_BUSINESS_SQL}
+         ORDER BY h."createdAt" ASC, h.id ASC LIMIT 2`,
+      );
+      if (welcome.length) {
+        params.push(welcome.map((w) => w.id));
+        where.push(`h.id <> ALL($${params.length}::uuid[])`);
+      }
     }
     if (cursor) {
       const [at, id] = cursor.split('|');
@@ -130,12 +163,35 @@ export class HighlightsService {
     );
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
-    const liked = await this.likedSet(userId, page.map((r) => r.id));
+    const all = [...welcome, ...page];
+    const liked = await this.likedSet(userId, all.map((r) => r.id));
     const last = page[page.length - 1];
     return {
-      items: page.map((r) => this.shape(r, liked, userId)),
+      items: all.map((r) => this.shape(r, liked, userId)),
       nextCursor: hasMore && last ? `${new Date(last.approvedAt).toISOString()}|${last.id}` : null,
+      returning,
     };
+  }
+
+  // The app reports highlights the signed-in viewer has watched.
+  async markViewed(userId: string, idsRaw: string[]) {
+    const ids = (Array.isArray(idsRaw) ? idsRaw : [])
+      .filter((x) => typeof x === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x))
+      .slice(0, 300);
+    if (!ids.length) return { saved: 0 };
+    await this.highlights.query(
+      `INSERT INTO highlight_views ("highlightId", "userId")
+       SELECT h.id, $2::uuid FROM highlights h WHERE h.id = ANY($1::uuid[])
+       ON CONFLICT DO NOTHING`,
+      [ids, userId],
+    );
+    return { saved: ids.length };
+  }
+
+  // "Watch again": forget what this viewer has seen.
+  async clearViews(userId: string) {
+    await this.views.delete({ userId });
+    return { cleared: true };
   }
 
   // GET /highlights/:id, used to open a specific highlight (rail tap,

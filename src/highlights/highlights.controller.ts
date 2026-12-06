@@ -17,8 +17,19 @@ export class HighlightsController {
     @Query('limit') limit?: string,
     @Query('cursor') cursor?: string,
     @Query('businessId') businessId?: string,
+    @Query('exclude') exclude?: string,
   ) {
-    return this.service.feed(user?.userId, limit ? Number(limit) : undefined, cursor, businessId);
+    return this.service.feed(user?.userId, limit ? Number(limit) : undefined, cursor, businessId, exclude);
+  }
+
+  @Post('highlight-views')
+  markViewed(@CurrentUser() user: any, @Body() body: { ids: string[] }) {
+    return this.service.markViewed(user.userId, body?.ids);
+  }
+
+  @Delete('highlight-views')
+  clearViews(@CurrentUser() user: any) {
+    return this.service.clearViews(user.userId);
   }
 
   @Public()

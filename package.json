@@ -24,6 +24,7 @@
     "migration:generate": "npm run typeorm:local -- migration:generate src/database/migrations/Migration",
     "migration:create": "npm run typeorm:local -- migration:create src/database/migrations/Migration",
     "seed:spotly": "NODE_ENV=prod ts-node -r tsconfig-paths/register ./src/scripts/create-official-account.ts",
+    "seed:spotly:check": "NODE_ENV=prod ts-node -r tsconfig-paths/register ./src/scripts/check-official-login.ts",
     "seed:spotly:local": "NODE_ENV=local ts-node -r tsconfig-paths/register ./src/scripts/create-official-account.ts",
     "migration:run": "npm run typeorm:local -- migration:run",
     "migration:revert": "npm run typeorm:local -- migration:revert",

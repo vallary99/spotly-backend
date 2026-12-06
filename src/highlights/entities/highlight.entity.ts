@@ -104,3 +104,23 @@ export class HighlightReport {
   @CreateDateColumn()
   createdAt: Date;
 }
+
+// Which highlights a signed-in viewer has already watched, so the feed shows
+// them something new each visit and the history follows them across devices.
+@Entity('highlight_views')
+@Unique(['highlightId', 'userId'])
+export class HighlightView {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Index()
+  @Column()
+  highlightId: string;
+
+  @Index()
+  @Column()
+  userId: string;
+
+  @CreateDateColumn()
+  createdAt: Date;
+}
